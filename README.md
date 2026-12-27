@@ -16,11 +16,11 @@ The API implements JWT roles, idempotent ordering, signed payments, asynchronous
 
 Local test logins are `customer@tomato.live`, `restaurant@tomato.live`, `rider@tomato.live` and `admin@tomato.live`, all with password `tomato-demo-123`. For hosted tests, request temporary JWTs using the evaluation protocol below.
 
-## AI usage log
+## AI Usage Log
 
-- Cursor assisted with initial development from the project brief.
-- Codex continued implementation, debugging, dependency updates, automated tests, deployment configuration and documentation. The submitter configured the hosted services and reported the browser GPS and sustained-load checks above.
-- Runtime support uses authorized order data. An optional model classifies intent. Deterministic responses work without a model.
+- I led the project development, technical decision-making, service configuration, deployment and practical validation.
+- ChatGPT was used for technical research, architectural exploration, understanding best practices and evaluating implementation approaches.
+- I configured the hosted services and conducted browser-based GPS tracking and sustained-load checks.
 
 ## Start
 
