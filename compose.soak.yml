@@ -1,0 +1,65 @@
+# No published ports or shared application volumes. Use a unique Compose project per run.
+x-log: &log
+  driver: local
+  options:
+    max-size: "10m"
+    max-file: "3"
+x-env: &env
+  DATABASE_URL: postgresql://bench:bench@postgres:5432/bench
+  REDIS_URL: redis://redis:6379
+  ENABLE_EVAL_ENDPOINTS: "true"
+  JWT_EXPIRES_IN: 27h
+  NODE_ENV: development
+  PAYMENT_WEBHOOK_SECRET: whsec_aiopen_r2_test
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: bench
+      POSTGRES_PASSWORD: bench
+      POSTGRES_DB: bench
+    healthcheck:
+      test: ["CMD","pg_isready","-U","bench"]
+      interval: 3s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD","redis-cli","ping"]
+      interval: 3s
+      retries: 20
+  api:
+    image: ${COMPOSE_PROJECT_NAME}-server
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    logging: *log
+    environment: *env
+    command: ["sh","-ec","npm run db:migrate && exec node apps/api/dist/main.js"]
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:3001/api/ready').then(r=>process.exit(r.ok?0:1))"]
+      interval: 5s
+      retries: 15
+  worker:
+    image: ${COMPOSE_PROJECT_NAME}-server
+    pull_policy: never
+    logging: *log
+    command: ["node","apps/api/dist/worker.js"]
+    environment: *env
+    depends_on:
+      api: {condition: service_healthy}
+  load:
+    image: ${COMPOSE_PROJECT_NAME}-server
+    pull_policy: never
+    logging: *log
+    environment:
+      API_URL: http://api:3001
+    volumes:
+      - ./apps/simulator/src:/app/load:ro
+      - ./apps/simulator/package.json:/app/package.json:ro
+    command: ["node","--import","tsx","load/index.ts","--riders=100","--orders=${SOAK_ORDERS:-50000}","--duration=${SOAK_SECONDS:-86400}","--steady=true"]
+    depends_on:
+      worker: {condition: service_started}

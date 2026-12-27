@@ -1,0 +1,133 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: tomato
+      POSTGRES_PASSWORD: tomato
+      POSTGRES_DB: tomato
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - tomato_pg:/var/lib/postgresql/data
+      - ./docker/init-databases.sql:/docker-entrypoint-initdb.d/init-databases.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tomato -d tomato"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - tomato_redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    command: ["sh", "-ec", "npm run db:migrate && npm run db:seed && exec node apps/api/dist/main.js"]
+    environment:
+      NODE_ENV: development
+      PORT: 3001
+      DATABASE_URL: postgresql://tomato:tomato@postgres:5432/tomato?schema=public
+      REDIS_URL: redis://redis:6379
+      REDIS_PREFIX: tomato
+      BULL_PREFIX: tomato
+      JWT_SECRET: ${JWT_SECRET:-dev-only-change-me-please-32}
+      OLLAMA_URL: ${OLLAMA_URL:-}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.2}
+      JWT_EXPIRES_IN: 12h
+      ENABLE_EVAL_ENDPOINTS: "true"
+      PAYMENT_WEBHOOK_SECRET: whsec_aiopen_r2_test
+      PAYMENT_WEBHOOK_TOLERANCE_SECONDS: 300
+      PAYMENT_MOCK_ENABLED: "true"
+      DISPATCH_OFFER_TIMEOUT_SECONDS: 30
+      DISPATCH_SEARCH_RADIUS_KM: 4
+      DISPATCH_MAX_RADIUS_KM: 12
+      RIDER_OFFLINE_TIMEOUT_SECONDS: 60
+      RIDER_LOCATION_INTERVAL_SECONDS: 5
+      RIDER_LOCATION_SAMPLE_SECONDS: 30
+      ETA_SPEED_KMH: 25
+      ETA_ROAD_FACTOR: 1.35
+      CORS_ORIGINS: http://localhost:3002
+      RUN_WORKER: "false"
+      RATE_LIMIT_DISABLED: "false"
+      CITY_LAT: 28.6139
+      CITY_LNG: 77.2090
+    ports:
+      - "127.0.0.1:3001:3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3001/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 40s
+
+  worker:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    command: ["node", "apps/api/dist/worker.js"]
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgresql://tomato:tomato@postgres:5432/tomato?schema=public
+      REDIS_URL: redis://redis:6379
+      REDIS_PREFIX: tomato
+      BULL_PREFIX: tomato
+      JWT_SECRET: ${JWT_SECRET:-dev-only-change-me-please-32}
+      ENABLE_EVAL_ENDPOINTS: "true"
+      PAYMENT_WEBHOOK_SECRET: whsec_aiopen_r2_test
+      DISPATCH_OFFER_TIMEOUT_SECONDS: 30
+      DISPATCH_SEARCH_RADIUS_KM: 4
+      DISPATCH_MAX_RADIUS_KM: 12
+      RIDER_OFFLINE_TIMEOUT_SECONDS: 60
+      RIDER_LOCATION_INTERVAL_SECONDS: 5
+      RIDER_LOCATION_SAMPLE_SECONDS: 30
+      ETA_SPEED_KMH: 25
+      ETA_ROAD_FACTOR: 1.35
+      DEMO_BACKLOG_HOURS: 24
+      RUN_WORKER: "true"
+      CITY_LAT: 28.6139
+      CITY_LNG: 77.2090
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:3001
+    ports:
+      - "127.0.0.1:3002:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  tomato_pg:
+  tomato_redis:

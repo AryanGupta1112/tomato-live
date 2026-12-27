@@ -1,0 +1,339 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Monetary amounts across this schema are integer Indian rupees (INR).
+// A value of 499 means ₹499, not paise. There is no fractional currency.
+
+enum UserRole {
+  CUSTOMER
+  RESTAURANT
+  RIDER
+  ADMIN
+}
+
+enum RiderStatus {
+  ONLINE
+  OFFLINE
+}
+
+enum OrderStatus {
+  PLACED
+  ACCEPTED
+  READY
+  PICKED_UP
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+}
+
+enum OfferStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  EXPIRED
+  SUPERSEDED
+}
+
+enum IdempotencyStatus {
+  IN_PROGRESS
+  COMPLETE
+}
+
+enum OutboxStatus {
+  PENDING
+  PUBLISHED
+  FAILED
+}
+
+enum WebhookStatus {
+  PROCESSED
+  REJECTED
+  DUPLICATE
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  name         String
+  role         UserRole
+  createdAt    DateTime @default(now()) @map("created_at")
+  customer     Customer?
+  restaurant   Restaurant?
+  rider        Rider?
+
+  @@map("users")
+}
+
+model Customer {
+  id           String                 @id @default(uuid()) @db.Uuid
+  userId       String                 @unique @map("user_id") @db.Uuid
+  user         User                   @relation(fields: [userId], references: [id])
+  phone        String                 @default("")
+  createdAt    DateTime               @default(now()) @map("created_at")
+  orders       Order[]
+  idempotency  IdempotencyRecord[]
+  support      SupportConversation[]
+
+  @@map("customers")
+}
+
+model Zone {
+  id          String       @id @default(uuid()) @db.Uuid
+  name        String
+  lat         Float
+  lng         Float
+  radiusKm    Float        @map("radius_km")
+  restaurants Restaurant[]
+  riders      Rider[]
+
+  @@map("zones")
+}
+
+model Restaurant {
+  id          String     @id @default(uuid()) @db.Uuid
+  userId      String     @unique @map("user_id") @db.Uuid
+  user        User       @relation(fields: [userId], references: [id])
+  name        String
+  cuisine     String     @default("Indian")
+  address     String
+  lat         Float
+  lng         Float
+  prepMinutes Int        @default(12) @map("prep_minutes")
+  zoneId      String?    @map("zone_id") @db.Uuid
+  zone        Zone?      @relation(fields: [zoneId], references: [id])
+  imageUrl    String?    @map("image_url")
+  createdAt   DateTime   @default(now()) @map("created_at")
+  menuItems   MenuItem[]
+  orders      Order[]
+
+  @@index([zoneId])
+  @@map("restaurants")
+}
+
+model Rider {
+  id          String          @id @default(uuid()) @db.Uuid
+  userId      String          @unique @map("user_id") @db.Uuid
+  user        User            @relation(fields: [userId], references: [id])
+  capacity    Int
+  activeCount Int             @default(0) @map("active_count")
+  status      RiderStatus     @default(OFFLINE)
+  lat         Float?
+  lng         Float?
+  lastSeenAt  DateTime?       @map("last_seen_at")
+  zoneId      String?         @map("zone_id") @db.Uuid
+  zone        Zone?           @relation(fields: [zoneId], references: [id])
+  createdAt   DateTime        @default(now()) @map("created_at")
+  offers      DispatchOffer[]
+  assignments Assignment[]
+  orders      Order[]
+
+  @@index([status])
+  @@map("riders")
+}
+
+model MenuItem {
+  id           String     @id @default(uuid()) @db.Uuid
+  restaurantId String     @map("restaurant_id") @db.Uuid
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
+  name         String
+  description  String     @default("")
+  price        Int
+  available    Boolean    @default(true)
+  imageUrl     String?    @map("image_url")
+
+  @@index([restaurantId])
+  @@map("menu_items")
+}
+
+model Order {
+  id              String               @id @default(uuid()) @db.Uuid
+  customerId      String               @map("customer_id") @db.Uuid
+  customer        Customer             @relation(fields: [customerId], references: [id])
+  restaurantId    String               @map("restaurant_id") @db.Uuid
+  restaurant      Restaurant           @relation(fields: [restaurantId], references: [id])
+  riderId         String?              @map("rider_id") @db.Uuid
+  rider           Rider?               @relation(fields: [riderId], references: [id])
+  status          OrderStatus          @default(PLACED)
+  paymentStatus   PaymentStatus        @default(PENDING) @map("payment_status")
+  total           Int
+  currency        String               @default("INR")
+  deliveryAddress String               @map("delivery_address")
+  deliveryLat     Float                @map("delivery_lat")
+  deliveryLng     Float                @map("delivery_lng")
+  placedAt        DateTime             @default(now()) @map("placed_at")
+  acceptedAt      DateTime?            @map("accepted_at")
+  readyAt         DateTime?            @map("ready_at")
+  pickedUpAt      DateTime?            @map("picked_up_at")
+  deliveredAt     DateTime?            @map("delivered_at")
+  cancelledAt     DateTime?            @map("cancelled_at")
+  cancelReason    String?              @map("cancel_reason")
+  items           OrderItem[]
+  history         OrderStatusHistory[]
+  offers          DispatchOffer[]
+  assignment      Assignment?
+  payment         Payment?
+  idempotency     IdempotencyRecord?
+  deliveryEvents  DeliveryEvent[]
+  support         SupportConversation[]
+
+  @@index([customerId, placedAt])
+  @@index([restaurantId, status])
+  @@index([riderId, status])
+  @@index([status, readyAt])
+  @@map("orders")
+}
+
+model OrderItem {
+  id         String @id @default(uuid()) @db.Uuid
+  orderId    String @map("order_id") @db.Uuid
+  order      Order  @relation(fields: [orderId], references: [id])
+  menuItemId String @map("menu_item_id") @db.Uuid
+  name       String
+  quantity   Int
+  unitPrice  Int    @map("unit_price")
+
+  @@index([orderId])
+  @@map("order_items")
+}
+
+model OrderStatusHistory {
+  id         String       @id @default(uuid()) @db.Uuid
+  orderId    String       @map("order_id") @db.Uuid
+  order      Order        @relation(fields: [orderId], references: [id])
+  fromStatus OrderStatus? @map("from_status")
+  toStatus   OrderStatus  @map("to_status")
+  actorId    String?      @map("actor_id") @db.Uuid
+  actorRole  UserRole?    @map("actor_role")
+  reason     String?
+  createdAt  DateTime     @default(now()) @map("created_at")
+
+  @@index([orderId, createdAt])
+  @@map("order_status_history")
+}
+
+model DispatchOffer {
+  id         String      @id @default(uuid()) @db.Uuid
+  orderId    String      @map("order_id") @db.Uuid
+  order      Order       @relation(fields: [orderId], references: [id])
+  riderId    String      @map("rider_id") @db.Uuid
+  rider      Rider       @relation(fields: [riderId], references: [id])
+  status     OfferStatus @default(PENDING)
+  score      Float       @default(0)
+  distanceM  Int         @default(0) @map("distance_m")
+  attempt    Int         @default(1)
+  expiresAt  DateTime    @map("expires_at")
+  createdAt  DateTime    @default(now()) @map("created_at")
+  resolvedAt DateTime?   @map("resolved_at")
+
+  @@index([riderId, status])
+  @@index([orderId, status])
+  @@index([status, expiresAt])
+  @@map("dispatch_offers")
+}
+
+model Assignment {
+  id         String    @id @default(uuid()) @db.Uuid
+  orderId    String    @unique @map("order_id") @db.Uuid
+  order      Order     @relation(fields: [orderId], references: [id])
+  riderId    String    @map("rider_id") @db.Uuid
+  rider      Rider     @relation(fields: [riderId], references: [id])
+  offerId    String    @unique @map("offer_id") @db.Uuid
+  assignedAt DateTime  @default(now()) @map("assigned_at")
+  releasedAt DateTime? @map("released_at")
+
+  @@index([riderId, releasedAt])
+  @@map("assignments")
+}
+
+model Payment {
+  id        String        @id @default(uuid()) @db.Uuid
+  orderId   String        @unique @map("order_id") @db.Uuid
+  order     Order         @relation(fields: [orderId], references: [id])
+  amount    Int
+  status    PaymentStatus @default(PENDING)
+  paidAt    DateTime?     @map("paid_at")
+  createdAt DateTime      @default(now()) @map("created_at")
+
+  @@map("payments")
+}
+
+model PaymentWebhookEvent {
+  id             String        @id
+  type           String
+  orderId        String?       @map("order_id")
+  amount         Int?
+  status         WebhookStatus
+  errorCode      String?       @map("error_code")
+  responseStatus Int           @map("response_status")
+  createdAt      DateTime      @default(now()) @map("created_at")
+
+  @@index([orderId])
+  @@map("payment_webhook_events")
+}
+
+model IdempotencyRecord {
+  id          String            @id @default(uuid()) @db.Uuid
+  customerId  String            @map("customer_id") @db.Uuid
+  customer    Customer          @relation(fields: [customerId], references: [id])
+  key         String
+  requestHash String            @map("request_hash")
+  orderId     String?           @unique @map("order_id") @db.Uuid
+  order       Order?            @relation(fields: [orderId], references: [id])
+  status      IdempotencyStatus
+  createdAt   DateTime          @default(now()) @map("created_at")
+
+  @@unique([customerId, key])
+  @@map("idempotency_records")
+}
+
+model OutboxEvent {
+  id          String       @id @default(uuid()) @db.Uuid
+  type        String
+  payload     Json
+  status      OutboxStatus @default(PENDING)
+  attempts    Int          @default(0)
+  availableAt DateTime     @default(now()) @map("available_at")
+  createdAt   DateTime     @default(now()) @map("created_at")
+  publishedAt DateTime?    @map("published_at")
+
+  @@index([status, availableAt])
+  @@map("outbox_events")
+}
+
+model DeliveryEvent {
+  id        String   @id @default(uuid()) @db.Uuid
+  orderId   String   @map("order_id") @db.Uuid
+  order     Order    @relation(fields: [orderId], references: [id])
+  type      String
+  payload   Json
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([orderId, createdAt])
+  @@map("delivery_events")
+}
+
+model SupportConversation {
+  id         String   @id @default(uuid()) @db.Uuid
+  customerId String   @map("customer_id") @db.Uuid
+  customer   Customer @relation(fields: [customerId], references: [id])
+  orderId    String?  @map("order_id") @db.Uuid
+  order      Order?   @relation(fields: [orderId], references: [id])
+  messages   Json
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@index([customerId, createdAt])
+  @@map("support_conversations")
+}

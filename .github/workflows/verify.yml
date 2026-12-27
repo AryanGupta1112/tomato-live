@@ -1,0 +1,55 @@
+name: Verify and deploy
+on:
+  pull_request:
+  push:
+  workflow_dispatch:
+    inputs:
+      deploy:
+        type: boolean
+        description: Deploy verified revision to the production runner
+        default: false
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm audit --audit-level=moderate
+      - run: npm run prisma:generate -w @tomato/api
+      - run: npm run lint
+      - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: docker compose up -d --build --scale worker=2 --wait
+      - name: Smoke test temporary deployment
+        run: |
+          curl -fsS --retry 6 --retry-connrefused http://127.0.0.1:3002/ -o /dev/null
+          curl -fsS http://127.0.0.1:3001/docs-json -o /dev/null
+      - run: npx playwright test --workers=1
+      - run: npm run simulate -- --riders=100 --orders=300 --duration=120
+      - run: docker compose logs --tail 40 api worker web
+        if: failure()
+      - run: docker compose down
+        if: always()
+  deploy:
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' && inputs.deploy && github.ref == 'refs/heads/main'
+    environment: production
+    runs-on: [self-hosted, tomato-production]
+    concurrency: tomato-production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Roll out verified revision
+        env:
+          RELEASE_ID: ${{ github.sha }}
+        run: |
+          ln -s /etc/tomato/production.env .env.production
+          docker compose --env-file .env.production -f compose.production.yml up --build --wait -d
+          curl -fsS http://127.0.0.1:3001/api/ready
+          curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:3002/ -o /dev/null

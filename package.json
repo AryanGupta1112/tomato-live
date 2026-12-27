@@ -1,0 +1,33 @@
+{
+  "name": "tomato-live",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Tomato Live — order dispatch and real-time delivery tracking",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "apps/api",
+    "apps/web",
+    "apps/simulator"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,worker,web -c red,yellow,cyan \"npm run dev -w @tomato/api\" \"npm run dev:worker -w @tomato/api\" \"npm run dev -w @tomato/web\"",
+    "build": "npm run build -w @tomato/api && npm run build -w @tomato/web",
+    "lint": "npm run lint -w @tomato/api && npm run lint -w @tomato/web",
+    "test": "npm run test -w @tomato/api",
+    "simulate": "npm run simulate -w @tomato/simulator --",
+    "db:migrate": "npm run db:migrate -w @tomato/api",
+    "db:seed": "npm run db:seed -w @tomato/api",
+    "infra": "docker compose up -d postgres redis"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "concurrently": "^9.1.2"
+  },
+  "overrides": {
+    "effect": "3.22.6",
+    "deepmerge-ts": "8.0.2",
+    "postcss": "8.5.35"
+  }
+}

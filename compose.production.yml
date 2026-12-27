@@ -1,0 +1,54 @@
+# External managed PostgreSQL and Redis. Only the API receives signing secrets.
+x-server: &server
+  image: tomato-api:${RELEASE_ID:-local}
+  build:
+    context: .
+    dockerfile: apps/api/Dockerfile
+  env_file: .env.production
+  environment:
+    NODE_ENV: production
+    PAYMENT_MOCK_ENABLED: "false"
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+services:
+  migrate:
+    <<: *server
+    restart: "no"
+    command: ["npm", "run", "db:migrate"]
+  api:
+    <<: *server
+    ports: ["127.0.0.1:3001:3001"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:3001/api/ready').then(r=>process.exit(r.ok?0:1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 8
+  worker:
+    image: tomato-api:${RELEASE_ID:-local}
+    restart: unless-stopped
+    command: ["node","apps/api/dist/worker.js"]
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: ${DATABASE_URL:?required}
+      REDIS_URL: ${REDIS_URL:?required}
+      REDIS_PREFIX: ${REDIS_PREFIX:-tomato}
+      BULL_PREFIX: ${BULL_PREFIX:-tomato}
+      DISPATCH_SEARCH_RADIUS_KM: ${DISPATCH_SEARCH_RADIUS_KM:-4}
+      DISPATCH_OFFER_TIMEOUT_SECONDS: ${DISPATCH_OFFER_TIMEOUT_SECONDS:-30}
+      RIDER_OFFLINE_TIMEOUT_SECONDS: ${RIDER_OFFLINE_TIMEOUT_SECONDS:-60}
+      RUN_WORKER: "true"
+    depends_on:
+      api: {condition: service_healthy}
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?required}
+    image: tomato-web:${RELEASE_ID:-local}
+    ports: ["127.0.0.1:3002:3000"]
+    restart: unless-stopped
+    depends_on:
+      api: {condition: service_healthy}
