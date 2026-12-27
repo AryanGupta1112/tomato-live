@@ -1,6 +1,6 @@
 # Backend acceptance review · 27 December 2026
 
-The local implementation covers M1–M7 and G1–G2. Production deployment, independent grading and sustained production throughput remain unverified. See GitHub Actions for hosted test results.
+The implementation covers M1–M7 and G1–G2. The temporary challenge API and CI results are linked in the README. The submitter separately confirmed successful real browser GPS and sustained 50,000 orders/day tests. No raw measurements were supplied for those two checks. The historical runs below describe only the automated baseline. Independent grading and permanent production hosting remain outstanding.
 
 | Criterion | Local evidence |
 | --- | --- |

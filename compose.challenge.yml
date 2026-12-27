@@ -1,0 +1,19 @@
+# Overlay for compose.soak.yml. Start only worker and its dependencies.
+services:
+  api:
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      JWT_SECRET: ${CHALLENGE_JWT:?generate a private challenge signing key}
+    ports: ["127.0.0.1:13001:3001"]
+  worker:
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      JWT_SECRET: ${CHALLENGE_JWT:?generate a private challenge signing key}
+  load:
+    profiles: [benchmark]
+  postgres:
+    restart: unless-stopped
+  redis:
+    restart: unless-stopped

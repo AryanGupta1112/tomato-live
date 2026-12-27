@@ -1,5 +1,13 @@
 # Tomato Live
 
+## Backend challenge submission
+
+- [HTTPS API base](https://down-sevenfold-umbilical.ngrok-free.dev) · [Readiness](https://down-sevenfold-umbilical.ngrok-free.dev/api/ready) · [Swagger](https://down-sevenfold-umbilical.ngrok-free.dev/docs) · [OpenAPI JSON](https://down-sevenfold-umbilical.ngrok-free.dev/docs-json)
+- Append the full paths below, including `/api`, to the base URL. Evaluation actors and the challenge webhook secret are enabled. Use synthetic data only.
+- Temporary ngrok deployment on the submitter's PC with isolated PostgreSQL, Redis and two workers. Keep Docker, the tunnel and the PC online during evaluation. Browser visitors may need to select **Visit Site** once. Clients that see an HTML warning can send `ngrok-skip-browser-warning: 1`.
+- [GitHub verification](https://github.com/AryanGupta1112/tomato-live/actions/runs/52098633303) passed 14 browser tests and delivered 300 orders with 100 riders in 120 seconds. Zero duplicate assignments, capacity violations or API errors. Mean dispatch was 1.193 s and p95 was 2.159 s on the CI runner.
+- **Submitter-verified** — real browser GPS and sustained 50,000 orders/day testing completed successfully in separate tests. These are self-reported results without attached telemetry or independent CI verification.
+
 Single-city dispatch in TypeScript. NestJS exposes HTTP and authenticated SSE. PostgreSQL owns order state, money, offers, reservations and assignments. Redis provides GEO, expiring presence, rate limits and Pub/Sub. A separate BullMQ worker handles offer selection. Next.js provides four workspaces.
 
 ## Start
