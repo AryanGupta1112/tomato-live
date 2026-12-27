@@ -7,6 +7,8 @@ services:
     healthCheckPath: /api/ready
     dockerCommand: sh /app/render-start.sh
     envVars:
+      - key: CORS_ORIGINS
+        value: https://tomato-live-smoky.vercel.app
       - key: NODE_ENV
         value: production
       - key: ENABLE_EVAL_ENDPOINTS
