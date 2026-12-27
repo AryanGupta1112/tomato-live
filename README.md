@@ -10,6 +10,18 @@
 
 Single-city dispatch in TypeScript. NestJS exposes HTTP and authenticated SSE. PostgreSQL owns order state, money, offers, reservations and assignments. Redis provides GEO, expiring presence, rate limits and Pub/Sub. A separate BullMQ worker handles offer selection. Next.js provides four workspaces.
 
+## Feature status and test logins
+
+The API implements JWT roles, idempotent ordering, signed payments, asynchronous rider offers, SSE tracking, ETA and tool-based support. See [architecture and trade-offs](ARCHITECTURE.md), [configuration](.env.example) and [test scope](REVIEW.md). The hosted evaluation uses signed webhooks. Mock checkout and seeded accounts are for local Compose only.
+
+Local test logins are `customer@tomato.live`, `restaurant@tomato.live`, `rider@tomato.live` and `admin@tomato.live`, all with password `tomato-demo-123`. For hosted tests, request temporary JWTs using the evaluation protocol below.
+
+## AI usage log
+
+- Cursor assisted with initial development from the project brief.
+- Codex continued implementation, debugging, dependency updates, automated tests, deployment configuration and documentation. The submitter configured the hosted services and reported the browser GPS and sustained-load checks above.
+- Runtime support uses authorized order data. An optional model classifies intent. Deterministic responses work without a model.
+
 ## Start
 
 Run `docker compose up -d --build --scale worker=2` from this directory. Development Compose deploys migrations and seeds local logins. See [operator guide](OPERATIONS.md) for the complete walkthrough and [verification](REVIEW.md) for the acceptance checklist. Web runs on http://localhost:3002, OpenAPI on http://localhost:3001/docs and JSON on http://localhost:3001/docs-json. Host PostgreSQL port is 55432. Never expose this development setup publicly.
