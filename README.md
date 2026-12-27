@@ -79,3 +79,5 @@ docker compose -p tomato-day -f compose.soak.yml ps -a
 For the Ollama check, set OLLAMA_URL and OLLAMA_MODEL in Compose, recreate the API, and run `API_URL=http://127.0.0.1:3001 node scripts/model-check.mjs` in a POSIX shell. On Windows set the environment variable separately in PowerShell. The test requires evaluation mode and a running model. It fails if only deterministic fallback is used.
 
 The optional `node scripts/device-check.mjs` runs Edge on the local machine with permission for real browser location and sends it to the local demo rider API. Run only with consent. This records a location sample in the private development database. It is deliberately excluded from CI.
+
+If the browser cannot obtain a fix, Windows PowerShell can independently test native positioning with `powershell.exe -NoProfile -File scripts/windows-location.ps1 -ShareWithLocalDemo`. This opt-in check sends one real position to the local rider API and takes the demo rider offline afterward. Windows may use Wi-Fi positioning. No coordinates are printed.

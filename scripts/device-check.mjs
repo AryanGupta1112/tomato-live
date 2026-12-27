@@ -15,7 +15,7 @@ try{
  const online=page.getByRole("button",{name:"Go online"});
  const offline=page.getByRole("button",{name:"Go offline"});
  try{
-  const fix=page.waitForResponse(r=>r.url().endsWith("/location"),{timeout:20000});
+  const fix=page.waitForResponse(r=>r.url().endsWith("/location"),{timeout:50000});
   await online.click();
   const response=await fix;
   assert.ok(response.ok());

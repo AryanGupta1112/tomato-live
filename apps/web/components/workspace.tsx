@@ -111,7 +111,7 @@ export default function Workspace({ role }: { role: keyof typeof sections }) {
             fail(e.message);
           }
         },
-        { enableHighAccuracy: true, timeout: 10000, maximumAge: 4000 },
+        { enableHighAccuracy: true, timeout: 45000, maximumAge: 4000 },
       );
     };
     ping();

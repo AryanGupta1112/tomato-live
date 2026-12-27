@@ -31,7 +31,7 @@ jobs:
         run: |
           curl -fsS --retry 6 --retry-connrefused http://127.0.0.1:3002/ -o /dev/null
           curl -fsS http://127.0.0.1:3001/docs-json -o /dev/null
-      - run: npx playwright test --workers=1
+      - run: npx playwright test --workers=3
       - run: npm run simulate -- --riders=100 --orders=300 --duration=120
       - run: docker compose logs --tail 40 api worker web
         if: failure()
