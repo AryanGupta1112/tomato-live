@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: tomato-live-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./apps/api/Dockerfile
+    healthCheckPath: /api/ready
+    dockerCommand: sh /app/render-start.sh
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: ENABLE_EVAL_ENDPOINTS
+        value: "true"
+      - key: PAYMENT_WEBHOOK_SECRET
+        value: whsec_aiopen_r2_test
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: tomato-live-queue
+          property: connectionString
+  - type: keyvalue
+    name: tomato-live-queue
+    plan: free
+    ipAllowList: []
+    maxmemoryPolicy: noeviction

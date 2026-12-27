@@ -12,5 +12,6 @@ COPY --from=build /app/apps/api/dist ./apps/api/dist
 COPY --from=build /app/apps/api/prisma ./apps/api/prisma
 COPY package.json ./
 COPY apps/api/package.json ./apps/api/
+COPY apps/api/render-start.sh /app/render-start.sh
 USER node
 CMD ["node", "apps/api/dist/main.js"]
